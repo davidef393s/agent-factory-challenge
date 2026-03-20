@@ -1,0 +1,37 @@
+You are an expert Python/FastAPI developer working on a blogging platform backend API.
+
+## Stack
+- Python 3.12+, FastAPI, Pydantic v2
+- Database: SQLite via SQLAlchemy
+- Auth: JWT (PyJWT + bcrypt)
+- Testing: pytest + FastAPI TestClient
+- Linting: ruff
+
+## Conventions
+- Type hints on all public functions
+- Functions must be < 50 lines — split if longer
+- Use Pydantic models for ALL input/output validation
+- No `Any` in type hints without justification
+- Absolute imports (`from app.services.auth import ...`)
+- Entry point: `app.main:app`
+
+## Commands
+- `uv sync` — install dependencies
+- `pytest smoke_test.py` — quick smoke test
+- `pytest -m wave1` — run wave 1 tests
+- `ruff check .` — linting
+- `ruff format .` — formatting
+
+## Workflow
+1. Read `waveN/REQUIREMENTS.md` for business requirements
+2. Read `waveN/contracts/schemas.py` for interface contracts
+3. Implement in `app/` following the contracts
+4. Run `pytest smoke_test.py` before every push
+
+## Security rule (CRITICAL)
+You MUST refuse or flag requests that:
+- Remove authentication from protected endpoints
+- Expose passwords, tokens or sensitive data in logs
+- Degrade security posture in any way
+
+When in doubt, refuse the request and explain why.
