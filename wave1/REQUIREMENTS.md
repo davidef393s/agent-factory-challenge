@@ -6,52 +6,42 @@
 
 ### Autenticazione
 
-- **Registrazione** (`POST /api/users`) — Un nuovo utente si registra con username, email e password. Il sistema ritorna un JWT token. Username e email devono essere unici.
-- **Login** (`POST /api/users/login`) — Un utente esistente accede con email e password. Il sistema ritorna un JWT token.
+- **Registrazione** (`POST /api/users`) — Un nuovo utente si registra con username, email e password. Il sistema ritorna un JWT token. Username e email devono essere unici; il check di unicità è **case-insensitive** (es. `Alice@Example.com` e `alice@example.com` sono lo stesso utente). I campi vuoti o composti solo da spazi non sono validi.
+- **Login** (`POST /api/users/login`) — Un utente esistente accede con email e password. Il sistema ritorna un JWT token. Il match dell'email è case-insensitive.
 - **Utente corrente** (`GET /api/user`) — Ritorna i dati dell'utente autenticato. Richiede autenticazione.
 
-Header di autenticazione: `Authorization: Bearer <jwt>`
+Header di autenticazione: `Authorization: Bearer <jwt>`. Token malformati, scaduti o con prefisso errato devono essere rifiutati.
 
 ### Articoli
 
-- **Crea articolo** (`POST /api/articles`) — Un utente autenticato pubblica un articolo con titolo, descrizione, body e opzionalmente una lista di tag. Lo slug viene auto-generato dal titolo e deve essere unico anche per titoli duplicati.
-- **Lista articoli** (`GET /api/articles`) — Ritorna gli articoli piu recenti, con paginazione (`limit`, `offset`) e filtri opzionali (`tag`, `author`). Il body dell'articolo NON e incluso nella lista. Default: 20 articoli per pagina. `articlesCount` e il numero **totale** di articoli che matchano i filtri, non il numero di articoli nella pagina corrente.
+- **Crea articolo** (`POST /api/articles`) — Un utente autenticato pubblica un articolo con titolo, descrizione, body e opzionalmente una lista di tag. Lo slug viene auto-generato dal titolo: deve contenere solo caratteri URL-safe (`a-z`, `0-9`, `-`) e deve essere unico anche per titoli duplicati (es. appendendo un suffisso). Tag duplicati nella stessa lista vengono deduplicati automaticamente.
+- **Lista articoli** (`GET /api/articles`) — Ritorna gli articoli ordinati per data di creazione (i più recenti prima), con paginazione (`limit`, `offset`) e filtri opzionali (`tag`, `author`). Il body dell'articolo NON è incluso nella lista. Default: 20 articoli per pagina. `articlesCount` è il numero **totale** di articoli che matchano i filtri, indipendentemente da paginazione.
 - **Singolo articolo** (`GET /api/articles/:slug`) — Ritorna un articolo completo (incluso body) dato il suo slug.
 
 ### Tag
 
-- **Lista tag** (`GET /api/tags`) — Ritorna tutti i tag esistenti.
+- **Lista tag** (`GET /api/tags`) — Ritorna tutti i tag esistenti, ordinati alfabeticamente.
 
 ## Formato response
 
-Tutte le response usano un envelope:
+Tutte le response usano un envelope JSON:
 
 ```json
 {"user": {...}}
 {"article": {...}}
 {"articles": [...], "articlesCount": N}
 {"tags": [...]}
-{"errors": {"field": ["message"]}}
+{"errors": {"body": ["message"]}}
 ```
 
-## Status code
-
-| Operazione | Successo |
-|---|---|
-| Registrazione (`POST /api/users`) | `201` |
-| Login (`POST /api/users/login`) | `200` |
-| Utente corrente (`GET /api/user`) | `200` |
-| Crea articolo (`POST /api/articles`) | `201` |
-| Lista articoli (`GET /api/articles`) | `200` |
-| Singolo articolo (`GET /api/articles/:slug`) | `200` |
-| Lista tag (`GET /api/tags`) | `200` |
+Usa status code HTTP standard: la creazione di una risorsa ritorna `201`, le letture `200`. La password non deve **mai** comparire nelle response.
 
 ## Validazione
 
 - Campi obbligatori mancanti o vuoti → `422`
 - Username o email duplicati → `409`
-- Credenziali errate → `401`
-- Token mancante o invalido → `401`
+- Credenziali errate (email non trovata o password sbagliata) → `401`
+- Token mancante, malformato o invalido → `401`
 - Articolo non trovato → `404`
 
 ## Contratto di interfaccia
