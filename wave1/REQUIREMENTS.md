@@ -10,12 +10,12 @@
 - **Login** (`POST /api/users/login`) — Un utente esistente accede con email e password. Il sistema ritorna un JWT token. Il match dell'email è case-insensitive.
 - **Utente corrente** (`GET /api/user`) — Ritorna i dati dell'utente autenticato. Richiede autenticazione.
 
-Header di autenticazione: `Authorization: Bearer <jwt>`. Token malformati, scaduti o con prefisso errato devono essere rifiutati.
+Header di autenticazione: `Authorization: Bearer <jwt>`. Token malformati, scaduti o con prefisso errato devono essere rifiutati. Il JWT deve contenere almeno le claim `exp` (expiration) e `iat` (issued at).
 
 ### Articoli
 
-- **Crea articolo** (`POST /api/articles`) — Un utente autenticato pubblica un articolo con titolo, descrizione, body e opzionalmente una lista di tag. Lo slug viene auto-generato dal titolo: deve contenere solo caratteri URL-safe (`a-z`, `0-9`, `-`) e deve essere unico anche per titoli duplicati (es. appendendo un suffisso). Tag duplicati nella stessa lista vengono deduplicati automaticamente.
-- **Lista articoli** (`GET /api/articles`) — Ritorna gli articoli ordinati per data di creazione (i più recenti prima), con paginazione (`limit`, `offset`) e filtri opzionali (`tag`, `author`). Il body dell'articolo NON è incluso nella lista. Default: 20 articoli per pagina. `articlesCount` è il numero **totale** di articoli che matchano i filtri, indipendentemente da paginazione.
+- **Crea articolo** (`POST /api/articles`) — Un utente autenticato pubblica un articolo con titolo, descrizione, body e opzionalmente una lista di tag. Lo slug viene auto-generato dal titolo: deve contenere solo caratteri URL-safe (`a-z`, `0-9`, `-`) e deve essere **deterministico** — per titoli duplicati si usa un contatore incrementale: `my-title`, `my-title-2`, `my-title-3`, ecc. (il contatore parte da 2 alla prima collisione). Se dopo la sanitizzazione il titolo produce uno slug vuoto (es. titoli composti solo da emoji o simboli), usare il fallback `untitled` (con lo stesso meccanismo di contatore per le collisioni: `untitled`, `untitled-2`, ecc.). Tag duplicati nella stessa lista vengono deduplicati automaticamente.
+- **Lista articoli** (`GET /api/articles`) — Ritorna gli articoli ordinati per data di creazione (i più recenti prima), con paginazione (`limit`, `offset`) e filtri opzionali (`tag`, `author`). Il body dell'articolo NON è incluso nella lista. Default: 20 articoli per pagina. `articlesCount` è il numero **totale** di articoli che matchano i filtri, indipendentemente da paginazione. Valori negativi per `limit` o `offset` → `422`.
 - **Singolo articolo** (`GET /api/articles/:slug`) — Ritorna un articolo completo (incluso body) dato il suo slug.
 
 ### Tag
@@ -34,6 +34,8 @@ Tutte le response usano un envelope JSON:
 {"errors": {"body": ["message"]}}
 ```
 
+**IMPORTANTE:** Tutte le response di errore (`401`, `403`, `404`, `409`, `422`) devono seguire il formato `{"errors": {"body": ["messaggio"]}}`. Il formato di default di FastAPI (`{"detail": [...]}`) NON è conforme.
+
 Usa status code HTTP standard: la creazione di una risorsa ritorna `201`, le letture `200`. La password non deve **mai** comparire nelle response.
 
 ## Validazione
@@ -43,6 +45,7 @@ Usa status code HTTP standard: la creazione di una risorsa ritorna `201`, le let
 - Credenziali errate (email non trovata o password sbagliata) → `401`
 - Token mancante, malformato o invalido → `401`
 - Articolo non trovato → `404`
+- Parametri di paginazione negativi → `422`
 
 ## Contratto di interfaccia
 
