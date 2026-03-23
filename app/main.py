@@ -11,3 +11,5 @@ async def health() -> dict[str, str]:
 @app.get("/api/ping")
 async def ping() -> dict[str, str]:
     return {"ping": "pong"}
+
+#test
