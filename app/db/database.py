@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import re
 import threading
-from datetime import datetime, timezone
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 
 @dataclass
 class UserRecord:
     id: int
     username: str
-    email: str  # stored lowercase
+    email: str
     password_hash: str
     bio: str | None = None
     image: str | None = None
@@ -27,8 +27,8 @@ class ArticleRecord:
     body: str
     tag_list: list[str] = field(default_factory=list)
     author_id: int = 0
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
 @dataclass
@@ -37,8 +37,8 @@ class CommentRecord:
     body: str
     article_id: int
     author_id: int
-    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
 class Database:
@@ -47,8 +47,8 @@ class Database:
         self.users: dict[int, UserRecord] = {}
         self.articles: dict[int, ArticleRecord] = {}
         self.comments: dict[int, CommentRecord] = {}
-        self.favorites: set[tuple[int, int]] = set()  # (user_id, article_id)
-        self.follows: set[tuple[int, int]] = set()  # (follower_id, followed_id)
+        self.favorites: set[tuple[int, int]] = set()
+        self.follows: set[tuple[int, int]] = set()
         self._user_seq = 0
         self._article_seq = 0
         self._comment_seq = 0
@@ -71,33 +71,22 @@ class Database:
     def add_user(self, username: str, email: str, password_hash: str) -> UserRecord:
         with self._lock:
             self._user_seq += 1
-            user = UserRecord(
-                id=self._user_seq,
-                username=username,
-                email=email.lower(),
-                password_hash=password_hash,
-            )
+            user = UserRecord(id=self._user_seq, username=username, email=email.lower(), password_hash=password_hash)
             self.users[user.id] = user
             return user
 
     def find_user_by_email(self, email: str) -> UserRecord | None:
-        email_lower = email.lower()
-        for u in self.users.values():
-            if u.email == email_lower:
-                return u
-        return None
+        lower = email.lower()
+        return next((u for u in self.users.values() if u.email == lower), None)
 
     def find_user_by_username(self, username: str) -> UserRecord | None:
-        username_lower = username.lower()
-        for u in self.users.values():
-            if u.username.lower() == username_lower:
-                return u
-        return None
+        lower = username.lower()
+        return next((u for u in self.users.values() if u.username.lower() == lower), None)
 
     def find_user_by_id(self, user_id: int) -> UserRecord | None:
         return self.users.get(user_id)
 
-    def update_user(self, user_id: int, **kwargs) -> UserRecord | None:
+    def update_user(self, user_id: int, **kwargs: str | None) -> UserRecord | None:
         with self._lock:
             user = self.users.get(user_id)
             if not user:
@@ -110,12 +99,11 @@ class Database:
 
     @staticmethod
     def _slugify(title: str) -> str:
-        slug = title.lower().strip()
-        slug = re.sub(r"[^a-z0-9\s-]", "", slug)
+        slug = re.sub(r"[^a-z0-9\s-]", "", title.lower().strip())
         slug = re.sub(r"[\s-]+", "-", slug).strip("-")
-        return slug if slug else "untitled"
+        return slug or "untitled"
 
-    def _generate_unique_slug(self, title: str) -> str:
+    def _unique_slug(self, title: str) -> str:
         base = self._slugify(title)
         if base not in self._slug_counts:
             self._slug_counts[base] = 1
@@ -126,104 +114,75 @@ class Database:
     # ── Articles ──
 
     def add_article(
-        self,
-        title: str,
-        description: str,
-        body: str,
-        tag_list: list[str],
-        author_id: int,
+        self, *, title: str, description: str, body: str, tag_list: list[str], author_id: int,
     ) -> ArticleRecord:
         with self._lock:
-            slug = self._generate_unique_slug(title)
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             self._article_seq += 1
             article = ArticleRecord(
-                id=self._article_seq,
-                slug=slug,
-                title=title,
-                description=description,
-                body=body,
-                tag_list=tag_list,
-                author_id=author_id,
-                created_at=now,
-                updated_at=now,
+                id=self._article_seq, slug=self._unique_slug(title),
+                title=title, description=description, body=body,
+                tag_list=tag_list, author_id=author_id, created_at=now, updated_at=now,
             )
             self.articles[article.id] = article
             return article
 
     def find_article_by_slug(self, slug: str) -> ArticleRecord | None:
-        for a in self.articles.values():
-            if a.slug == slug:
-                return a
-        return None
+        return next((a for a in self.articles.values() if a.slug == slug), None)
 
-    def update_article(self, article_id: int, **kwargs) -> ArticleRecord | None:
+    def update_article(self, article_id: int, **kwargs: str) -> ArticleRecord | None:
         with self._lock:
             article = self.articles.get(article_id)
             if not article:
                 return None
             for key, value in kwargs.items():
                 setattr(article, key, value)
-            article.updated_at = datetime.now(timezone.utc)
+            article.updated_at = datetime.now(UTC)
             return article
 
     def delete_article(self, article_id: int) -> None:
         with self._lock:
             self.articles.pop(article_id, None)
-            # Remove associated comments
             to_remove = [cid for cid, c in self.comments.items() if c.article_id == article_id]
             for cid in to_remove:
                 del self.comments[cid]
-            # Remove associated favorites
             self.favorites = {(uid, aid) for uid, aid in self.favorites if aid != article_id}
 
+    def _filter_by_tag(self, articles: list[ArticleRecord], tag: str) -> list[ArticleRecord]:
+        return [a for a in articles if tag in a.tag_list]
+
+    def _filter_by_author(self, articles: list[ArticleRecord], author: str) -> list[ArticleRecord]:
+        user = self.find_user_by_username(author)
+        return [a for a in articles if a.author_id == user.id] if user else []
+
+    def _filter_by_favorited(self, articles: list[ArticleRecord], username: str) -> list[ArticleRecord]:
+        user = self.find_user_by_username(username)
+        if not user:
+            return []
+        fav_ids = {aid for uid, aid in self.favorites if uid == user.id}
+        return [a for a in articles if a.id in fav_ids]
+
     def list_articles(
-        self,
-        *,
-        tag: str | None = None,
-        author: str | None = None,
-        favorited: str | None = None,
-        limit: int = 20,
-        offset: int = 0,
+        self, *, tag: str | None = None, author: str | None = None,
+        favorited: str | None = None, limit: int = 20, offset: int = 0,
     ) -> tuple[list[ArticleRecord], int]:
-        filtered = list(self.articles.values())
-
+        result = list(self.articles.values())
         if tag:
-            filtered = [a for a in filtered if tag in a.tag_list]
-
+            result = self._filter_by_tag(result, tag)
         if author:
-            author_user = self.find_user_by_username(author)
-            if author_user:
-                filtered = [a for a in filtered if a.author_id == author_user.id]
-            else:
-                filtered = []
-
+            result = self._filter_by_author(result, author)
         if favorited:
-            fav_user = self.find_user_by_username(favorited)
-            if fav_user:
-                fav_article_ids = {aid for uid, aid in self.favorites if uid == fav_user.id}
-                filtered = [a for a in filtered if a.id in fav_article_ids]
-            else:
-                filtered = []
+            result = self._filter_by_favorited(result, favorited)
+        result.sort(key=lambda a: a.created_at, reverse=True)
+        return result[offset: offset + limit], len(result)
 
-        filtered.sort(key=lambda a: a.created_at, reverse=True)
-        total = len(filtered)
-        page = filtered[offset : offset + limit]
-        return page, total
-
-    def get_feed_articles(
-        self,
-        user_id: int,
-        *,
-        limit: int = 20,
-        offset: int = 0,
-    ) -> tuple[list[ArticleRecord], int]:
+    def get_feed_articles(self, user_id: int, *, limit: int = 20, offset: int = 0) -> tuple[list[ArticleRecord], int]:
         followed_ids = {fid for uid, fid in self.follows if uid == user_id}
-        filtered = [a for a in self.articles.values() if a.author_id in followed_ids]
-        filtered.sort(key=lambda a: a.created_at, reverse=True)
-        total = len(filtered)
-        page = filtered[offset : offset + limit]
-        return page, total
+        filtered = sorted(
+            (a for a in self.articles.values() if a.author_id in followed_ids),
+            key=lambda a: a.created_at, reverse=True,
+        )
+        return filtered[offset: offset + limit], len(filtered)
 
     def get_all_tags(self) -> list[str]:
         tags: set[str] = set()
@@ -233,17 +192,13 @@ class Database:
 
     # ── Comments ──
 
-    def add_comment(self, body: str, article_id: int, author_id: int) -> CommentRecord:
+    def add_comment(self, *, body: str, article_id: int, author_id: int) -> CommentRecord:
         with self._lock:
             self._comment_seq += 1
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             comment = CommentRecord(
-                id=self._comment_seq,
-                body=body,
-                article_id=article_id,
-                author_id=author_id,
-                created_at=now,
-                updated_at=now,
+                id=self._comment_seq, body=body, article_id=article_id,
+                author_id=author_id, created_at=now, updated_at=now,
             )
             self.comments[comment.id] = comment
             return comment
@@ -252,9 +207,10 @@ class Database:
         return self.comments.get(comment_id)
 
     def list_comments_for_article(self, article_id: int) -> list[CommentRecord]:
-        comments = [c for c in self.comments.values() if c.article_id == article_id]
-        comments.sort(key=lambda c: c.created_at, reverse=True)
-        return comments
+        return sorted(
+            (c for c in self.comments.values() if c.article_id == article_id),
+            key=lambda c: c.created_at, reverse=True,
+        )
 
     def delete_comment(self, comment_id: int) -> None:
         with self._lock:
@@ -290,5 +246,4 @@ class Database:
         return (follower_id, followed_id) in self.follows
 
 
-# Singleton
 db = Database()

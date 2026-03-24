@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+import os
+from datetime import UTC, datetime, timedelta
 
 import bcrypt
 import jwt
 
-SECRET_KEY = "agent-factory-secret-key-2026-xK9"
+SECRET_KEY = os.environ.get("JWT_SECRET", "agent-factory-secret-key-2026-xK9")  # noqa: S105
 ALGORITHM = "HS256"
 TOKEN_EXPIRE_HOURS = 24
 
@@ -21,7 +22,7 @@ def verify_password(password: str, password_hash: str) -> bool:
 
 
 def create_token(user_id: int) -> str:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     payload = {
         "sub": str(user_id),
         "iat": now,

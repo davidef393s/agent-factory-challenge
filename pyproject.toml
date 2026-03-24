@@ -24,7 +24,7 @@ line-length = 120
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "S", "B", "A", "C4", "SIM", "TCH"]
-ignore = ["S101"]  # allow assert in tests
+ignore = ["S101", "B008"]  # allow assert in tests; allow Depends/Query in FastAPI defaults
 
 [tool.ruff.lint.per-file-ignores]
 "wave*/contracts/schemas.py" = ["N815", "TCH001", "TCH003"]  # camelCase fields required by API spec; Pydantic needs runtime imports

@@ -10,5 +10,5 @@ router = APIRouter()
 
 
 @router.get("/api/tags")
-def list_tags():
+def list_tags() -> dict:
     return {"tags": db.get_all_tags()}

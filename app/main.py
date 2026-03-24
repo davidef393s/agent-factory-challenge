@@ -1,14 +1,27 @@
+"""FastAPI application entrypoint."""
+
+from __future__ import annotations
+
 from contextlib import asynccontextmanager
+from typing import TYPE_CHECKING
 
 from fastapi import FastAPI, HTTPException, Request
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.api.articles import router as articles_router
+from app.api.comments import router as comments_router
+from app.api.profiles import router as profiles_router
+from app.api.tags import router as tags_router
+from app.api.users import router as users_router
 from app.db.database import db
 
 
 @asynccontextmanager
-async def lifespan(application: FastAPI):
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     db.reset()
     yield
 
@@ -16,42 +29,20 @@ async def lifespan(application: FastAPI):
 app = FastAPI(title="Agent Factory", version="0.1.0", lifespan=lifespan)
 
 
-# ── Error handlers ──────────────────────────────────────────────────────
-
 @app.exception_handler(HTTPException)
-async def http_exception_handler(request: Request, exc: HTTPException):
-    """Convert all HTTPExceptions to the {"errors": {"body": [...]}} envelope."""
-    if isinstance(exc.detail, list):
-        messages = exc.detail
-    else:
-        messages = [str(exc.detail)]
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={"errors": {"body": messages}},
-    )
+async def http_exception_handler(_request: Request, exc: HTTPException) -> JSONResponse:
+    messages = exc.detail if isinstance(exc.detail, list) else [str(exc.detail)]
+    return JSONResponse(status_code=exc.status_code, content={"errors": {"body": messages}})
 
 
 @app.exception_handler(RequestValidationError)
-async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    """Catch FastAPI's default 422 validation errors and reformat."""
+async def validation_exception_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
     messages = []
     for error in exc.errors():
-        loc = " -> ".join(str(l) for l in error["loc"] if l != "body")
-        msg = error["msg"]
-        messages.append(f"{loc}: {msg}" if loc else msg)
-    return JSONResponse(
-        status_code=422,
-        content={"errors": {"body": messages if messages else ["Validation error"]}},
-    )
+        loc = " -> ".join(str(part) for part in error["loc"] if part != "body")
+        messages.append(f"{loc}: {error['msg']}" if loc else error["msg"])
+    return JSONResponse(status_code=422, content={"errors": {"body": messages or ["Validation error"]}})
 
-
-# ── Routes ──────────────────────────────────────────────────────────────
-
-from app.api.users import router as users_router  # noqa: E402
-from app.api.articles import router as articles_router  # noqa: E402
-from app.api.tags import router as tags_router  # noqa: E402
-from app.api.profiles import router as profiles_router  # noqa: E402
-from app.api.comments import router as comments_router  # noqa: E402
 
 app.include_router(users_router)
 app.include_router(articles_router)
