@@ -4,6 +4,7 @@ Queste fixture forniscono helper riutilizzabili per i test.
 I partecipanti possono usarle nei propri test locali.
 """
 
+
 import uuid
 
 import pytest
