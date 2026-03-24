@@ -10,5 +10,5 @@ jobs:
   evaluate:
     uses: serenis-health/agent-factory-tests/.github/workflows/evaluate.yml@main
     with:
-      wave: 1
+      wave: 2
     secrets: inherit

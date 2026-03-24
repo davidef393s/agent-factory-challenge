@@ -33,3 +33,21 @@ def get_current_user(request: Request) -> UserRecord:
     if user is None:
         raise HTTPException(status_code=401, detail="User not found")
     return user
+
+
+def get_optional_user(request: Request) -> UserRecord | None:
+    """Returns the authenticated user if a valid token is present, None otherwise."""
+    auth_header = request.headers.get("Authorization")
+    if not auth_header:
+        return None
+
+    parts = auth_header.split(" ", 1)
+    if len(parts) != 2 or parts[0] != "Bearer":
+        return None
+
+    try:
+        user_id = decode_token(parts[1])
+    except (pyjwt.PyJWTError, ValueError, KeyError):
+        return None
+
+    return db.find_user_by_id(user_id)

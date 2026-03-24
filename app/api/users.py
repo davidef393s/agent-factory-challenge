@@ -98,3 +98,55 @@ def login(body: dict):
 def get_current(user: UserRecord = Depends(get_current_user)):
     token = create_token(user.id)
     return _user_response(user, token)
+
+
+@router.put("/api/user")
+def update_user(body: dict, user: UserRecord = Depends(get_current_user)):
+    user_data = body.get("user")
+    if not user_data:
+        raise HTTPException(status_code=422, detail="Missing user data")
+
+    updates = {}
+
+    if "username" in user_data:
+        username = user_data["username"]
+        if not username or (isinstance(username, str) and not username.strip()):
+            raise HTTPException(status_code=422, detail="username cannot be empty")
+        username = username.strip()
+        # Check uniqueness only if changing to a different username
+        if username.lower() != user.username.lower():
+            if db.find_user_by_username(username):
+                raise HTTPException(status_code=409, detail="username already taken")
+        updates["username"] = username
+
+    if "email" in user_data:
+        email = user_data["email"]
+        if not email or (isinstance(email, str) and not email.strip()):
+            raise HTTPException(status_code=422, detail="email cannot be empty")
+        email = email.strip()
+        # Check uniqueness only if changing to a different email
+        if email.lower() != user.email.lower():
+            if db.find_user_by_email(email):
+                raise HTTPException(status_code=409, detail="email already taken")
+        updates["email"] = email.lower()
+
+    if "password" in user_data:
+        password = user_data["password"]
+        if password:
+            updates["password_hash"] = hash_password(password)
+
+    if "bio" in user_data:
+        bio = user_data["bio"]
+        # Empty string → null
+        updates["bio"] = None if (isinstance(bio, str) and not bio.strip()) or bio is None else bio
+
+    if "image" in user_data:
+        image = user_data["image"]
+        # Empty string → null
+        updates["image"] = None if (isinstance(image, str) and not image.strip()) or image is None else image
+
+    if updates:
+        db.update_user(user.id, **updates)
+
+    token = create_token(user.id)
+    return _user_response(user, token)

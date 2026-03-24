@@ -50,10 +50,14 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 from app.api.users import router as users_router  # noqa: E402
 from app.api.articles import router as articles_router  # noqa: E402
 from app.api.tags import router as tags_router  # noqa: E402
+from app.api.profiles import router as profiles_router  # noqa: E402
+from app.api.comments import router as comments_router  # noqa: E402
 
 app.include_router(users_router)
 app.include_router(articles_router)
 app.include_router(tags_router)
+app.include_router(profiles_router)
+app.include_router(comments_router)
 
 
 @app.get("/api/health")
