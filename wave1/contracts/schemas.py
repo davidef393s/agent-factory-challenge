@@ -1,20 +1,20 @@
 """Pydantic models per Wave 1 — Auth + Articles CRUD.
 
-Contratto di interfaccia: i modelli definiti qui rappresentano l'API pubblica.
-Le response dei partecipanti DEVONO matchare questi schema esattamente.
+Contratto di interfaccia PARZIALE: definisce il formato delle envelope
+e i modelli request. I modelli response degli articoli seguono la
+struttura descritta in REQUIREMENTS.md — i campi esatti sono
+responsabilità dell'implementazione.
 
 """
 
 from __future__ import annotations
-
-from datetime import datetime
 
 from pydantic import BaseModel, Field
 
 # ─── Errors ───────────────────────────────────────────────────────────
 
 class ErrorsBody(BaseModel):
-    """Corpo degli errori: {"errors": {"field": ["message", ...]}}"""
+    """Corpo degli errori: {"errors": {"body": ["message", ...]}}"""
     errors: dict[str, list[str]]
 
 
@@ -47,17 +47,7 @@ class UserResponse(BaseModel):
     user: User
 
 
-# ─── Profile (author embed) ──────────────────────────────────────────
-
-class Profile(BaseModel):
-    """Profilo pubblico, usato come `author` negli articoli."""
-    username: str
-    bio: str | None = None
-    image: str | None = None
-    following: bool = False
-
-
-# ─── Article ──────────────────────────────────────────────────────────
+# ─── Article (request only) ──────────────────────────────────────────
 
 class ArticleCreate(BaseModel):
     """POST /api/articles — request body (dentro envelope {"article": ...})"""
@@ -65,44 +55,6 @@ class ArticleCreate(BaseModel):
     description: str
     body: str
     tagList: list[str] = Field(default_factory=list)
-
-
-class Article(BaseModel):
-    """Rappresentazione completa di un articolo (single article response)."""
-    slug: str
-    title: str
-    description: str
-    body: str
-    tagList: list[str] = Field(default_factory=list)
-    createdAt: datetime
-    updatedAt: datetime
-    favorited: bool = False
-    favoritesCount: int = 0
-    author: Profile
-
-
-class ArticleSummary(BaseModel):
-    """Articolo in lista — come Article ma SENZA body."""
-    slug: str
-    title: str
-    description: str
-    tagList: list[str] = Field(default_factory=list)
-    createdAt: datetime
-    updatedAt: datetime
-    favorited: bool = False
-    favoritesCount: int = 0
-    author: Profile
-
-
-class ArticleResponse(BaseModel):
-    """Envelope: {"article": {...}}"""
-    article: Article
-
-
-class ArticlesResponse(BaseModel):
-    """Envelope: {"articles": [...], "articlesCount": N}"""
-    articles: list[ArticleSummary]
-    articlesCount: int
 
 
 # ─── Tags ─────────────────────────────────────────────────────────────
