@@ -1,0 +1,12 @@
+name: Hackathon CI
+
+on:
+  push:
+    branches:
+      - "hackathon/**"
+  workflow_dispatch:
+
+jobs:
+  evaluate:
+    uses: serenis-health/agent-factory-tests/.github/workflows/evaluate.yml@main
+    secrets: inherit

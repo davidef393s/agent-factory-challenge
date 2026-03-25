@@ -1,0 +1,39 @@
+[project]
+name = "agent-factory"
+version = "0.1.0"
+description = "Hackathon AI-First — Agent Factory starter kit"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn>=0.34.0",
+    "pydantic>=2.10.0",
+    "pyjwt>=2.10.0",
+    "bcrypt>=4.3.0",
+    "pytest>=8.3.0",
+    "httpx>=0.28.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.9.0",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "S", "B", "A", "C4", "SIM", "TCH"]
+ignore = ["S101"]  # allow assert in tests
+
+[tool.ruff.lint.per-file-ignores]
+"wave*/contracts/schemas.py" = ["N815", "TCH001", "TCH003"]  # camelCase fields required by API spec; Pydantic needs runtime imports
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = [".", "wave1", "wave2", "wave3"]
+markers = [
+    "wave1: Wave 1 tests",
+    "wave2: Wave 2 tests",
+    "wave3: Wave 3 tests",
+]
