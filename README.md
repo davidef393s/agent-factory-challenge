@@ -74,8 +74,9 @@ agent-factory/
 
 1. Crea un branch: `hackathon/nome-cognome`
 2. Configura il tuo ambiente di agenti (skill, plugin, sub-agent)
-3. Implementa i requisiti di ogni wave in `app/`
-4. Pusha — la CI esegue i test nascosti e calcola lo score
+3. Lavora **solo** sul tuo branch. Non toccare, modificare o mergiare branch di altri partecipanti. Nessun push diretto su `main`.
+4. Implementa i requisiti di ogni wave in `app/`
+5. Pusha — la CI esegue i test nascosti e calcola lo score
 
 ## Le 3 Wave
 
